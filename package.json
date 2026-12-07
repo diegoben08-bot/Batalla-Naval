@@ -1,0 +1,13 @@
+{
+  "name": "batalla-naval",
+  "version": "1.0.0",
+  "description": "Batalla naval en línea para dos jugadores. Sin dependencias.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

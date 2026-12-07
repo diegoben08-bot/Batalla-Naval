@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Batalla naval</title>
+<meta name="theme-color" content="#0B2132">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Carta náutica: papel azul grisáceo de día, mar de noche. Tinta azul marino, rojo de impacto y ámbar de señal. */
+:root {
+  --bg: #DDE7E9;
+  --surface: #F3F8F8;
+  --ink: #0B2132;
+  --muted: #4D6477;
+  --line: #AEC3CA;
+  --sea: #C3DAE2;
+  --grid: #8DB0BD;
+  --ship: #44596B;
+  --hit: #D5402A;
+  --miss: #2B6F90;
+  --signal: #F2A81D;
+  --signal-ink: #2B1D00;
+  --ok: #2E9E6B;
+  --font-head: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #06131D;
+    --surface: #0C2131;
+    --ink: #E5F0F5;
+    --muted: #8CA6B5;
+    --line: #1C394C;
+    --sea: #0A2A3E;
+    --grid: #1B4560;
+    --ship: #8EA3B3;
+    --hit: #FF5A3D;
+    --miss: #7EC4E0;
+    --signal: #FFC02E;
+    --signal-ink: #2B1D00;
+    --ok: #47C98C;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.45 var(--font-body); min-height: 100vh; }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.app {
+  max-width: 480px; margin: 0 auto;
+  padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(36px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.brand { margin: 0; display: flex; align-items: center; gap: 10px; font: 800 32px/1 var(--font-head); letter-spacing: .02em; text-transform: uppercase; }
+.mk { display: inline-flex; gap: 2px; }
+.mk i { width: 10px; height: 10px; border-radius: 2px; background: var(--ship); }
+.mk i:last-child { background: var(--hit); }
+.tools { display: flex; gap: 8px; align-items: center; }
+.chip, .icon {
+  appearance: none; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 6px 12px; font: 600 14px var(--font-body); cursor: pointer;
+}
+.chip b { font: 700 17px var(--font-head); letter-spacing: .1em; margin-left: 6px; }
+
+.btn {
+  appearance: none; border: 0; border-radius: 12px; padding: 13px 18px;
+  font: 700 18px/1 var(--font-head); letter-spacing: .05em; text-transform: uppercase;
+  background: var(--ink); color: var(--bg); cursor: pointer;
+}
+.btn.go { background: var(--signal); color: var(--signal-ink); }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.small { padding: 10px 14px; font-size: 16px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:focus-visible, .chip:focus-visible, .icon:focus-visible, .fc:focus-visible, input:focus-visible, .emo:focus-visible {
+  outline: 3px solid var(--signal); outline-offset: 2px;
+}
+
+#room { display: flex; flex-direction: column; gap: 14px; }
+
+/* Entrada */
+.lobby { display: flex; flex-direction: column; gap: 14px; }
+.lead { margin: 0; color: var(--muted); max-width: 52ch; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font: 700 14px var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+input[type="text"] {
+  width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--surface); color: var(--ink); font: 500 17px var(--font-body);
+}
+input.code { text-transform: uppercase; letter-spacing: .2em; font-family: var(--font-head); font-weight: 700; font-size: 22px; }
+.panel { background: var(--surface); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.panel h2 { margin: 0; font: 700 21px var(--font-head); letter-spacing: .05em; text-transform: uppercase; }
+.panel p { margin: 0; }
+.chk { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.chk input { width: 20px; height: 20px; accent-color: var(--signal); }
+.row { display: flex; gap: 10px; align-items: center; }
+.row > input { flex: 1; min-width: 0; }
+.err { margin: 0; min-height: 1.4em; font-size: 15px; color: var(--hit); }
+
+/* Marcador */
+.scoreline { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.pl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pl.right { justify-content: flex-end; text-align: right; }
+.pl .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+.pl .dot.off { background: var(--line); }
+.pl .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pl .wins { font: 800 28px/1 var(--font-head); font-variant-numeric: tabular-nums; }
+.vs { font: 700 13px var(--font-head); letter-spacing: .15em; color: var(--muted); text-transform: uppercase; }
+
+.status { margin: 0; font: 800 30px/1.05 var(--font-head); letter-spacing: .02em; text-transform: uppercase; text-wrap: balance; }
+.sub { margin: -8px 0 0; color: var(--muted); min-height: 1.4em; }
+
+.wait { background: var(--surface); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.wait .link { font: 600 15px ui-monospace, Menlo, Consolas, monospace; word-break: break-all; padding: 10px 12px; border-radius: 10px; background: var(--bg); user-select: all; }
+
+/* Tableros */
+.boardwrap { position: relative; }
+.board {
+  display: grid; grid-template-columns: 1.5rem repeat(10, minmax(0, 1fr)); gap: 2px;
+  background: var(--grid); padding: 2px; border-radius: 10px;
+}
+.lab { display: grid; place-items: center; padding-block: 3px; font: 700 12px/1 var(--font-head); color: var(--muted); background: var(--surface); min-width: 0; }
+.cell {
+  appearance: none; border: 0; padding: 0; margin: 0; min-width: 0;
+  aspect-ratio: 1 / 1; background: var(--sea); position: relative; border-radius: 2px; cursor: default;
+}
+button.cell:not(:disabled) { cursor: pointer; }
+.cell:focus-visible { outline: 3px solid var(--signal); outline-offset: -3px; z-index: 1; }
+.cell.ship { background: var(--ship); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .16), inset 0 -3px 0 rgba(0, 0, 0, .25); }
+.cell.reveal { opacity: .7; }
+.cell.ghostOk { background: color-mix(in srgb, var(--signal) 60%, var(--sea)); }
+.cell.ghostBad { background: color-mix(in srgb, var(--hit) 50%, var(--sea)); }
+.cell.miss::after { content: ""; position: absolute; inset: 33%; border-radius: 50%; border: 2px solid var(--miss); }
+.cell.hit::after {
+  content: ""; position: absolute; inset: 14%; border-radius: 50%;
+  background: radial-gradient(circle, #FFE9A8 0, #FFB347 28%, var(--hit) 55%, transparent 72%);
+}
+.cell.sunk { background: var(--ship); box-shadow: inset 0 0 0 2px var(--hit); }
+.cell.target::before {
+  content: ""; position: absolute; inset: 6%; border-radius: 50%; border: 2px solid var(--signal); z-index: 1;
+  background:
+    linear-gradient(var(--signal), var(--signal)) center / 2px 100% no-repeat,
+    linear-gradient(var(--signal), var(--signal)) center / 100% 2px no-repeat;
+  animation: lock .7s ease-in-out infinite alternate;
+}
+.cell.pop::after { animation: pop .55s cubic-bezier(.2, .8, .3, 1); }
+@keyframes pop { from { transform: scale(2.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes lock { from { transform: scale(1.12); } to { transform: scale(.92); } }
+
+.board.small { grid-template-columns: .9rem repeat(10, minmax(0, 1fr)); gap: 1px; padding: 1px; border-radius: 7px; }
+.board.small .lab { font-size: 8px; padding-block: 1px; }
+
+.flash { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+.flash span {
+  font: 800 clamp(34px, 12vw, 58px)/1 var(--font-head); letter-spacing: .03em; text-transform: uppercase;
+  padding: .12em .45em; border-radius: 8px; color: #fff; background: var(--c, var(--hit));
+  box-shadow: 0 0 0 3px #fff inset, 0 8px 24px rgba(0, 0, 0, .35); transform: rotate(-4deg);
+}
+.flash.hit { --c: var(--hit); }
+.flash.miss { --c: var(--miss); }
+.flash.sunk { --c: #111; }
+.flash.show { animation: stamp 1.1s ease-out; }
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(2); }
+  15% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Colocación */
+.controls { display: flex; flex-direction: column; gap: 12px; }
+.fleet { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc {
+  appearance: none; border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 7px 8px; display: inline-flex; gap: 2px; cursor: pointer;
+}
+.fc i { width: 12px; height: 12px; border-radius: 2px; background: var(--ship); }
+.fc.sel { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal); }
+.fc.placed { opacity: .5; }
+span.fc { cursor: default; padding: 4px 6px; border-radius: 8px; }
+span.fc i { width: 8px; height: 8px; }
+span.fc.sunk i { background: var(--hit); }
+.hint { margin: 0; font-size: 14px; color: var(--muted); }
+
+/* Batalla */
+.fire { display: flex; align-items: center; gap: 12px; }
+.fire .btn { flex: 1; font-size: 22px; padding-block: 15px; }
+.mini { display: flex; gap: 14px; align-items: flex-start; }
+.mini .board { flex: 0 0 52%; }
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.lab2 { margin: 0; font: 700 13px var(--font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.log { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.log li:first-child { color: var(--ink); font-weight: 600; }
+.overBox { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.emotes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.emo { appearance: none; border: 1.5px solid var(--line); background: var(--surface); border-radius: 12px; width: 46px; height: 42px; font-size: 22px; cursor: pointer; }
+.emo:active { transform: scale(.94); }
+
+#floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.float { position: absolute; bottom: 10%; font-size: 40px; animation: rise 2.2s ease-out forwards; }
+@keyframes rise { from { transform: translateY(0) scale(.7); opacity: 1; } to { transform: translateY(-55vh) scale(1.2); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.pop::after, .cell.target::before, .flash.show { animation: none; }
+  .flash.show { opacity: 1; }
+  .float { animation-duration: .01s; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 class="brand"><span class="mk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Batalla naval</h1>
+    <div class="tools">
+      <button type="button" class="chip" id="chip" hidden aria-label="Copiar el enlace de la sala">Sala<b id="codeTxt"></b></button>
+      <button type="button" class="icon" id="muteBtn">Sonido: sí</button>
+      <button type="button" class="icon" id="leaveBtn" hidden>Salir</button>
+    </div>
+  </header>
+
+  <section class="lobby" id="lobby">
+    <p class="lead">Hunde la flota de tu rival antes de que él hunda la tuya. Dos jugadores, cada quien desde su dispositivo. No necesitan cuentas.</p>
+    <div class="field">
+      <label for="nameIn">Tu nombre</label>
+      <input type="text" id="nameIn" maxlength="14" placeholder="Capitán" autocomplete="nickname">
+    </div>
+    <div class="panel" id="invitePanel" hidden>
+      <h2>Te invitaron</h2>
+      <p>Entra a la sala <b id="inviteCode"></b> para jugar.</p>
+      <button type="button" class="btn go" id="inviteBtn">Entrar a la sala</button>
+    </div>
+    <div class="panel">
+      <h2>Crear sala</h2>
+      <label class="chk"><input type="checkbox" id="streakChk" checked> Racha: si aciertas, vuelves a tirar</label>
+      <button type="button" class="btn go" id="createBtn">Crear sala</button>
+    </div>
+    <div class="panel">
+      <h2>Entrar con código</h2>
+      <div class="row">
+        <input type="text" class="code" id="codeIn" maxlength="8" placeholder="EYTV" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn" id="joinBtn">Entrar</button>
+      </div>
+    </div>
+    <p class="err" id="lobbyErr" role="alert"></p>
+  </section>
+
+  <section id="room" hidden>
+    <div class="scoreline" id="scoreline">
+      <div class="pl"><span class="dot"></span><span class="nm" id="meNm"></span><span class="wins" id="meW">0</span></div>
+      <span class="vs">contra</span>
+      <div class="pl right"><span class="wins" id="opW">0</span><span class="nm" id="opNm"></span><span class="dot off" id="opDot"></span></div>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="sub" id="sub"></p>
+
+    <div class="wait" id="waitBox" hidden>
+      <p>Manda este enlace a tu rival. Solo tiene que abrirlo y poner su nombre.</p>
+      <div class="link" id="linkTxt"></div>
+      <div class="row">
+        <button type="button" class="btn go small" id="shareBtn">Compartir</button>
+        <button type="button" class="btn ghost small" id="copyBtn">Copiar enlace</button>
+      </div>
+    </div>
+
+    <div class="boardwrap" id="mainWrap" hidden>
+      <div class="board" id="boardMain"></div>
+      <div class="flash" id="flash"><span id="flashTxt"></span></div>
+    </div>
+
+    <div class="controls" id="placeCtl" hidden>
+      <div class="fleet" id="tray"></div>
+      <div class="row">
+        <button type="button" class="btn ghost small" id="rotBtn">Girar: horizontal</button>
+        <button type="button" class="btn ghost small" id="randBtn">Aleatoria</button>
+        <button type="button" class="btn ghost small" id="clrBtn">Limpiar</button>
+      </div>
+      <button type="button" class="btn go" id="readyBtn" disabled>¡Listo!</button>
+    </div>
+
+    <div class="fire" id="fireCtl" hidden>
+      <button type="button" class="btn go" id="fireBtn" disabled>¡Fuego!</button>
+    </div>
+
+    <div class="mini" id="miniBox" hidden>
+      <div class="board small" id="boardMini"></div>
+      <div class="side">
+        <p class="lab2">Tu flota</p>
+        <div class="fleet" id="myFleet"></div>
+        <p class="lab2">Flota enemiga</p>
+        <div class="fleet" id="opFleet"></div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </div>
+
+    <div class="overBox" id="overBox" hidden>
+      <button type="button" class="btn go" id="rematchBtn">Revancha</button>
+    </div>
+
+    <div class="emotes" id="emotes" aria-label="Reacciones"></div>
+  </section>
+</div>
+<div id="floats" aria-hidden="true"></div>
+
+<script>
+(function () {
+  "use strict";
+  const SIZE = 10;
+  const FLEET = [5, 4, 3, 3, 2];
+  const EMOTES = ["👏", "😎", "😱", "🔥", "😂", "🫡"];
+  const LETTERS = "ABCDEFGHIJ";
+  const $ = function (id) { return document.getElementById(id); };
+  const LS = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* nada */ } },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* nada */ } }
+  };
+
+  let sess = null, V = null, es = null, conn = true, recovering = false;
+  let seen = false, lastN = 0, prevPhase = "", popIdx = -1, popBoard = "", popUntil = 0;
+  let target = -1, busy = false, hoverIdx = -1, flashTimer = null;
+  let muted = LS.get("bn-mute") === "1";
+  const place = { ships: FLEET.map(function (len) { return { len: len, x: 0, y: 0, h: true, placed: false }; }), sel: 0, h: true };
+
+  function coord(idx) { return LETTERS[idx % SIZE] + (Math.floor(idx / SIZE) + 1); }
+  function getName() { return ($("nameIn").value || "").trim().slice(0, 14) || "Capitán"; }
+  function cleanCode(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); }
+
+  /* ---------- red ---------- */
+  async function api(path, body) {
+    let r;
+    try {
+      r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error("No hay conexión con el servidor."); }
+    let j = {};
+    try { j = await r.json(); } catch (e) { /* nada */ }
+    if (!r.ok) throw new Error(j.error || "Algo salió mal.");
+    return j;
+  }
+  function stopEvents() { if (es) { es.close(); es = null; } }
+  function startEvents() {
+    stopEvents();
+    es = new EventSource("/api/events?sala=" + encodeURIComponent(sess.sala) + "&id=" + encodeURIComponent(sess.id));
+    es.addEventListener("state", function (e) {
+      conn = true;
+      V = JSON.parse(e.data);
+      onState();
+    });
+    es.addEventListener("emote", function (e) { floatEmote(JSON.parse(e.data)); });
+    es.onopen = function () { conn = true; if (V) render(); };
+    es.onerror = function () {
+      conn = false;
+      if (V) render();
+      if (es && es.readyState === 2) recover();
+    };
+  }
+  async function recover() {
+    if (recovering || !sess) return;
+    recovering = true;
+    try {
+      await api("/api/join", { sala: sess.sala, id: sess.id, name: getName() });
+      startEvents();
+    } catch (e) {
+      leaveLocal("La sala ya no existe. Crea una nueva.");
+    }
+    recovering = false;
+  }
+  function setSession(r) {
+    sess = { sala: r.sala, id: r.id };
+    LS.set("bn-sess", JSON.stringify(sess));
+    LS.set("bn-name", getName());
+    try { history.replaceState(null, "", "?sala=" + r.sala); } catch (e) { /* nada */ }
+    resetLocal();
+    startEvents();
+  }
+  function resetLocal() {
+    V = null; seen = false; lastN = 0; prevPhase = ""; target = -1; busy = false; hoverIdx = -1; popIdx = -1;
+    place.ships.forEach(function (s) { s.placed = false; });
+    place.sel = 0; place.h = true;
+  }
+  function leaveLocal(msg) {
+    stopEvents();
+    sess = null;
+    LS.del("bn-sess");
+    resetLocal();
+    try { history.replaceState(null, "", location.pathname); } catch (e) { /* nada */ }
+    $("lobbyErr").textContent = msg || "";
+    $("invitePanel").hidden = true;
+    render();
+  }
+
+  /* ---------- sonido ---------- */
+  let AC = null;
+  function ensureAudio() {
+    try {
+      if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); }
+      if (AC && AC.state === "suspended") AC.resume();
+    } catch (e) { /* nada */ }
+  }
+  function tone(f, d, type, vol, at, f2) {
+    if (muted || !AC) return;
+    const t = AC.currentTime + (at || 0);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + d + 0.02);
+  }
+  function noise(d, vol, at, freq) {
+    if (muted || !AC) return;
+    const t = AC.currentTime + (at || 0);
+    const n = Math.floor(AC.sampleRate * d);
+    const buf = AC.createBuffer(1, n, AC.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = AC.createBufferSource(); s.buffer = buf;
+    const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq || 900;
+    const g = AC.createGain(); g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(AC.destination);
+    s.start(t);
+  }
+  const sfx = {
+    miss: function () { noise(0.35, 0.35, 0, 1400); tone(520, 0.18, "sine", 0.08, 0, 200); },
+    hit: function () { tone(140, 0.45, "sawtooth", 0.28, 0, 40); noise(0.4, 0.45, 0, 700); },
+    sunk: function () { sfx.hit(); tone(330, 0.18, "square", 0.1, 0.25, 220); tone(220, 0.3, "square", 0.1, 0.42, 110); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, "triangle", 0.2, i * 0.14); }); },
+    lose: function () { [392, 330, 262, 196].forEach(function (f, i) { tone(f, 0.28, "sawtooth", 0.12, i * 0.18); }); },
+    ping: function () { tone(880, 0.12, "sine", 0.15); tone(1320, 0.18, "sine", 0.12, 0.12); }
+  };
+  function syncMute() { $("muteBtn").textContent = muted ? "Sonido: no" : "Sonido: sí"; }
+
+  /* ---------- tableros ---------- */
+  function makeBoard(el, interactive, onCell, onHover) {
+    el.textContent = "";
+    const cells = [];
+    const corner = document.createElement("div"); corner.className = "lab"; el.appendChild(corner);
+    for (let x = 0; x < SIZE; x++) {
+      const l = document.createElement("div"); l.className = "lab"; l.textContent = LETTERS[x]; el.appendChild(l);
+    }
+    for (let y = 0; y < SIZE; y++) {
+      const l = document.createElement("div"); l.className = "lab"; l.textContent = String(y + 1); el.appendChild(l);
+      for (let x = 0; x < SIZE; x++) {
+        const idx = y * SIZE + x;
+        const c = document.createElement(interactive ? "button" : "div");
+        c.className = "cell";
+        if (interactive) {
+          c.type = "button";
+          c.setAttribute("aria-label", "Casilla " + LETTERS[x] + (y + 1));
+          c.addEventListener("click", function () { onCell(idx); });
+          c.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") onHover(idx); });
+          c.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") onHover(-1); });
+        }
+        el.appendChild(c);
+        cells.push(c);
+      }
+    }
+    return cells;
+  }
+  const mainCells = makeBoard($("boardMain"), true, onMainClick, onMainHover);
+  const miniCells = makeBoard($("boardMini"), false);
+
+  function setCls(el, c) { if (el.className !== c) el.className = c; }
+
+  /* colocación */
+  function cellsOf(s) {
+    const a = [];
+    for (let k = 0; k < s.len; k++) a.push((s.y + (s.h ? 0 : k)) * SIZE + (s.x + (s.h ? k : 0)));
+    return a;
+  }
+  function occupancy(skip) {
+    const m = new Array(100).fill(-1);
+    place.ships.forEach(function (s, k) {
+      if (!s.placed || k === skip) return;
+      cellsOf(s).forEach(function (i) { m[i] = k; });
+    });
+    return m;
+  }
+  function fitted(k, x, y, h) {
+    const len = place.ships[k].len;
+    if (h) x = Math.min(x, SIZE - len); else y = Math.min(y, SIZE - len);
+    return { x: x, y: y };
+  }
+  function tryPlace(k, x, y, h) {
+    const s = place.ships[k];
+    const p = fitted(k, x, y, h);
+    const occ = occupancy(k);
+    for (let i = 0; i < s.len; i++) {
+      const idx = (p.y + (h ? 0 : i)) * SIZE + (p.x + (h ? i : 0));
+      if (occ[idx] >= 0) return false;
+    }
+    s.x = p.x; s.y = p.y; s.h = h; s.placed = true;
+    return true;
+  }
+  function nextUnplaced() {
+    for (let k = 0; k < place.ships.length; k++) if (!place.ships[k].placed) return k;
+    return -1;
+  }
+  function randomize() {
+    place.ships.forEach(function (s) { s.placed = false; });
+    for (let k = 0; k < place.ships.length; k++) {
+      let ok = false, tries = 0;
+      while (!ok && tries++ < 800) {
+        ok = tryPlace(k, Math.floor(Math.random() * SIZE), Math.floor(Math.random() * SIZE), Math.random() < 0.5);
+      }
+    }
+    place.sel = nextUnplaced();
+  }
+
+  function onMainHover(idx) { hoverIdx = idx; if (V && V.phase === "placing" && !V.me.ready) paintMain(); }
+  function onMainClick(idx) {
+    if (!V) return;
+    ensureAudio();
+    if (V.phase === "placing" && !V.me.ready) {
+      const occ = occupancy(-1);
+      if (occ[idx] >= 0) {
+        const k = occ[idx];
+        place.ships[k].placed = false;
+        place.sel = k;
+        place.h = place.ships[k].h;
+        render();
+        return;
+      }
+      if (place.sel < 0) { setSub("Toca un barco colocado para moverlo."); return; }
+      const ok = tryPlace(place.sel, idx % SIZE, Math.floor(idx / SIZE), place.h);
+      if (!ok) { setSub("Ahí se cruzaría con otro barco."); return; }
+      place.sel = nextUnplaced();
+      render();
+      return;
+    }
+    if (V.phase === "battle") {
+      if (V.turn !== V.you) { setSub("Todavía no es tu turno."); return; }
+      if (V.shots[idx]) return;
+      if (target === idx) { fire(); return; }
+      target = idx;
+      render();
+    }
+  }
+  let subTimer = null;
+  function setSub(t) {
+    $("sub").textContent = t;
+    clearTimeout(subTimer);
+    subTimer = setTimeout(function () { if (V) renderStatus(); }, 2500);
+  }
+
+  async function fire() {
+    if (!V || busy || target < 0 || V.phase !== "battle" || V.turn !== V.you) return;
+    const idx = target;
+    busy = true; render();
+    try {
+      await api("/api/fire", { sala: sess.sala, id: sess.id, x: idx % SIZE, y: Math.floor(idx / SIZE) });
+    } catch (e) { setSub(e.message); }
+    busy = false; render();
+  }
+
+  function paintMain() {
+    if (!V) return;
+    const ph = V.phase, now = performance.now();
+    const popOn = popBoard === "main" && now < popUntil;
+    const base = new Array(100).fill("cell");
+    let interactive = false;
+    if (ph === "placing") {
+      if (V.me.ready) {
+        V.myShips.forEach(function (s) { s.cells.forEach(function (i) { base[i] += " ship"; }); });
+      } else {
+        interactive = true;
+        const occ = occupancy(-1);
+        for (let i = 0; i < 100; i++) if (occ[i] >= 0) base[i] += " ship";
+        if (place.sel >= 0 && hoverIdx >= 0) {
+          const s = place.ships[place.sel];
+          const p = fitted(place.sel, hoverIdx % SIZE, Math.floor(hoverIdx / SIZE), place.h);
+          const occ2 = occupancy(place.sel);
+          const cs = []; let ok = true;
+          for (let k = 0; k < s.len; k++) {
+            const idx = (p.y + (place.h ? 0 : k)) * SIZE + (p.x + (place.h ? k : 0));
+            cs.push(idx);
+            if (occ2[idx] >= 0) ok = false;
+          }
+          cs.forEach(function (i) { base[i] += ok ? " ghostOk" : " ghostBad"; });
+        }
+      }
+    } else if (ph === "battle" || ph === "over") {
+      const sunk = new Set(), reveal = new Set();
+      (V.opSunk || []).forEach(function (cs) { cs.forEach(function (i) { sunk.add(i); }); });
+      if (ph === "over") (V.opShips || []).forEach(function (cs) { cs.forEach(function (i) { reveal.add(i); }); });
+      interactive = ph === "battle" && V.turn === V.you && !busy;
+      for (let i = 0; i < 100; i++) {
+        const s = V.shots ? V.shots[i] : 0;
+        if (sunk.has(i)) base[i] += " sunk hit";
+        else if (s === 2) base[i] += " hit";
+        else if (s === 1) base[i] += " miss";
+        else if (reveal.has(i)) base[i] += " ship reveal";
+        if (i === target && interactive) base[i] += " target";
+      }
+    }
+    for (let i = 0; i < 100; i++) {
+      let c = base[i];
+      if (popOn && i === popIdx) c += " pop";
+      setCls(mainCells[i], c);
+      mainCells[i].disabled = !(interactive && (ph !== "battle" || !(V.shots && V.shots[i])));
+    }
+  }
+  function paintMini() {
+    if (!V || (V.phase !== "battle" && V.phase !== "over")) return;
+    const now = performance.now();
+    const popOn = popBoard === "mini" && now < popUntil;
+    const ship = new Set(), sunk = new Set();
+    V.myShips.forEach(function (s) {
+      s.cells.forEach(function (i) { ship.add(i); if (s.sunk) sunk.add(i); });
+    });
+    for (let i = 0; i < 100; i++) {
+      let c = "cell";
+      if (ship.has(i)) c += " ship";
+      if (sunk.has(i)) c += " sunk";
+      const t = V.incoming[i];
+      if (t === 2) c += " hit"; else if (t === 1) c += " miss";
+      if (popOn && i === popIdx) c += " pop";
+      setCls(miniCells[i], c);
+    }
+  }
+
+  /* ---------- flota y registro ---------- */
+  function renderTray() {
+    const tray = $("tray");
+    tray.textContent = "";
+    place.ships.forEach(function (s, k) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "fc" + (place.sel === k ? " sel" : "") + (s.placed ? " placed" : "");
+      b.setAttribute("aria-label", "Barco de " + s.len + " casillas" + (s.placed ? ", colocado" : ""));
+      for (let i = 0; i < s.len; i++) b.appendChild(document.createElement("i"));
+      b.addEventListener("click", function () {
+        ensureAudio();
+        if (s.placed) s.placed = false;
+        place.sel = k;
+        place.h = s.h;
+        render();
+      });
+      tray.appendChild(b);
+    });
+  }
+  function renderFleet(el, list) {
+    el.textContent = "";
+    (list || []).forEach(function (s) {
+      const sp = document.createElement("span");
+      sp.className = "fc" + (s.sunk ? " sunk" : "");
+      sp.setAttribute("title", "Barco de " + s.len + (s.sunk ? " (hundido)" : ""));
+      for (let i = 0; i < s.len; i++) sp.appendChild(document.createElement("i"));
+      el.appendChild(sp);
+    });
+  }
+  function resultText(L, mine) {
+    if (mine) return L.result === "miss" ? "Agua" : L.result === "hit" ? "Tocado" : "Hundido (barco de " + L.len + ")";
+    return L.result === "miss" ? "Agua" : L.result === "hit" ? "Te tocaron" : "Hundieron tu barco de " + L.len;
+  }
+  function renderLog() {
+    const ul = $("log");
+    ul.textContent = "";
+    (V.log || []).slice().reverse().slice(0, 4).forEach(function (L) {
+      const mine = L.by === V.you;
+      const li = document.createElement("li");
+      li.textContent = (mine ? "Tú" : (V.op ? V.op.name : "Rival")) + " · " + coord(L.idx) + " · " + resultText(L, mine);
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------- estado y textos ---------- */
+  function statusText() {
+    const ph = V.phase, you = V.you;
+    const opn = V.op ? V.op.name : "tu rival";
+    let t = "", s = "";
+    if (ph === "waiting") {
+      t = "Esperando a tu rival"; s = "Mándale el enlace de abajo.";
+    } else if (ph === "placing") {
+      if (!V.me.ready) {
+        t = "Coloca tu flota";
+        s = place.ships.every(function (x) { return x.placed; })
+          ? "Todo en su lugar. Toca ¡Listo!"
+          : "Elige un barco y toca el tablero. Toca uno colocado para moverlo.";
+      } else {
+        t = "Flota lista"; s = "Esperando a " + opn + "…";
+      }
+    } else if (ph === "battle") {
+      if (V.turn === you) {
+        t = "Tu turno";
+        s = target >= 0 ? "Casilla " + coord(target) + " marcada. ¡Fuego!" : "Elige una casilla del mar enemigo." + (V.streak ? " Si aciertas, repites." : "");
+      } else {
+        t = "Turno de " + opn; s = "Espera su disparo…";
+      }
+    } else {
+      t = V.winner === you ? "¡Ganaste la batalla!" : opn + " ganó la batalla";
+      s = V.rematch[you] ? "Esperando la revancha de " + opn + "…" : (V.rematch[1 - you] ? opn + " quiere la revancha." : "");
+    }
+    if (V.op && !V.op.connected && ph !== "waiting" && ph !== "over") s = opn + " se desconectó. Puede volver con el mismo enlace.";
+    if (!conn) s = "Reconectando…";
+    return [t, s];
+  }
+  function renderStatus() {
+    const r = statusText();
+    $("status").textContent = r[0];
+    $("sub").textContent = r[1];
+  }
+  function inviteLink() { return location.origin + "/?sala=" + (sess ? sess.sala : ""); }
+
+  function render() {
+    const inRoom = !!V;
+    $("lobby").hidden = inRoom;
+    $("room").hidden = !inRoom;
+    $("chip").hidden = !inRoom;
+    $("leaveBtn").hidden = !inRoom;
+    if (!inRoom) return;
+    const ph = V.phase;
+    $("codeTxt").textContent = V.sala;
+    $("meNm").textContent = V.me.name + " (tú)";
+    $("meW").textContent = String(V.score[V.you]);
+    $("opNm").textContent = V.op ? V.op.name : "…";
+    $("opW").textContent = String(V.score[1 - V.you]);
+    $("opDot").className = "dot" + (V.op && V.op.connected ? "" : " off");
+    renderStatus();
+
+    $("waitBox").hidden = ph !== "waiting";
+    if (ph === "waiting") $("linkTxt").textContent = inviteLink();
+    $("mainWrap").hidden = ph === "waiting";
+    $("placeCtl").hidden = !(ph === "placing" && !V.me.ready);
+    $("fireCtl").hidden = ph !== "battle";
+    $("miniBox").hidden = !(ph === "battle" || ph === "over");
+    $("overBox").hidden = ph !== "over";
+
+    if (ph === "placing" && !V.me.ready) {
+      renderTray();
+      const allPlaced = place.ships.every(function (s) { return s.placed; });
+      $("readyBtn").disabled = !allPlaced || busy;
+      $("rotBtn").textContent = "Girar: " + (place.h ? "horizontal" : "vertical");
+    }
+    if (ph === "battle") {
+      $("fireBtn").disabled = !(V.turn === V.you && target >= 0 && !busy);
+      $("fireBtn").textContent = target >= 0 ? "¡Fuego en " + coord(target) + "!" : "¡Fuego!";
+    }
+    if (ph === "battle" || ph === "over") {
+      renderFleet($("myFleet"), V.myShips.map(function (s) { return { len: s.len, sunk: s.sunk }; }).sort(function (a, b) { return b.len - a.len; }));
+      renderFleet($("opFleet"), V.opFleet);
+      renderLog();
+    }
+    if (ph === "over") {
+      $("rematchBtn").disabled = !!V.rematch[V.you];
+      $("rematchBtn").textContent = V.rematch[V.you] ? "Esperando…" : "Revancha";
+    }
+    paintMain();
+    paintMini();
+  }
+
+  function onState() {
+    const L = V.last;
+    if (!seen) {
+      seen = true;
+      lastN = L ? L.n : 0;
+    } else if (L && L.n !== lastN) {
+      lastN = L.n;
+      shotFeedback(L);
+    }
+    if (V.phase !== prevPhase) {
+      if (prevPhase === "placing" && V.phase === "battle") sfx.ping();
+      if (V.phase === "over") (V.winner === V.you ? sfx.win : sfx.lose)();
+      if (V.phase === "placing") { target = -1; }
+      prevPhase = V.phase;
+    }
+    if (target >= 0 && (V.phase !== "battle" || (V.shots && V.shots[target]))) target = -1;
+    render();
+  }
+
+  function shotFeedback(L) {
+    const mine = L.by === V.you;
+    popIdx = L.idx;
+    popBoard = mine ? "main" : "mini";
+    popUntil = performance.now() + 900;
+    if (mine) target = -1;
+    (sfx[L.result] || sfx.miss)();
+    try { if (navigator.vibrate && L.result !== "miss") navigator.vibrate(L.result === "sunk" ? [60, 40, 120] : 40); } catch (e) { /* nada */ }
+    let txt;
+    if (mine) txt = L.result === "miss" ? "¡Agua!" : L.result === "hit" ? "¡Tocado!" : "¡Hundido!";
+    else txt = L.result === "miss" ? "Agua en " + coord(L.idx) : L.result === "hit" ? "¡Te tocaron!" : "¡Te hundieron uno!";
+    const f = $("flash");
+    $("flashTxt").textContent = txt;
+    f.className = "flash " + L.result;
+    void f.offsetWidth;
+    f.className = "flash " + L.result + " show";
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { f.className = "flash"; }, 1200);
+  }
+
+  function floatEmote(d) {
+    if (!V) return;
+    const span = document.createElement("span");
+    span.className = "float";
+    span.textContent = d.e;
+    const mine = d.by === V.you;
+    span.style.left = (mine ? 55 + Math.random() * 30 : 8 + Math.random() * 30) + "%";
+    $("floats").appendChild(span);
+    setTimeout(function () { span.remove(); }, 2300);
+  }
+
+  /* ---------- eventos de la interfaz ---------- */
+  EMOTES.forEach(function (e) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "emo"; b.textContent = e;
+    b.setAttribute("aria-label", "Enviar " + e);
+    b.addEventListener("click", function () {
+      ensureAudio();
+      if (sess) api("/api/emote", { sala: sess.sala, id: sess.id, e: e }).catch(function () { /* nada */ });
+    });
+    $("emotes").appendChild(b);
+  });
+
+  function lobbyBusy(on) {
+    ["createBtn", "joinBtn", "inviteBtn"].forEach(function (id) { $(id).disabled = on; });
+  }
+  async function createRoom() {
+    ensureAudio(); $("lobbyErr").textContent = ""; lobbyBusy(true);
+    try { setSession(await api("/api/create", { name: getName(), streak: $("streakChk").checked })); }
+    catch (e) { $("lobbyErr").textContent = e.message; }
+    lobbyBusy(false);
+  }
+  async function joinRoom(code) {
+    ensureAudio(); $("lobbyErr").textContent = "";
+    code = cleanCode(code);
+    if (code.length < 3) { $("lobbyErr").textContent = "Escribe el código de la sala."; return; }
+    lobbyBusy(true);
+    try { setSession(await api("/api/join", { sala: code, name: getName() })); }
+    catch (e) { $("lobbyErr").textContent = e.message; }
+    lobbyBusy(false);
+  }
+  $("createBtn").addEventListener("click", createRoom);
+  $("joinBtn").addEventListener("click", function () { joinRoom($("codeIn").value); });
+  $("inviteBtn").addEventListener("click", function () { joinRoom($("inviteCode").textContent); });
+  $("codeIn").addEventListener("keydown", function (e) { if (e.key === "Enter") joinRoom($("codeIn").value); });
+
+  $("rotBtn").addEventListener("click", function () { place.h = !place.h; render(); });
+  $("randBtn").addEventListener("click", function () { ensureAudio(); randomize(); render(); });
+  $("clrBtn").addEventListener("click", function () {
+    place.ships.forEach(function (s) { s.placed = false; });
+    place.sel = 0; place.h = true; render();
+  });
+  $("readyBtn").addEventListener("click", async function () {
+    if (!V || busy) return;
+    busy = true; render();
+    try {
+      await api("/api/place", {
+        sala: sess.sala, id: sess.id,
+        ships: place.ships.map(function (s) { return { len: s.len, x: s.x, y: s.y, h: s.h }; })
+      });
+    } catch (e) { setSub(e.message); }
+    busy = false; render();
+  });
+  $("fireBtn").addEventListener("click", function () { ensureAudio(); fire(); });
+  $("rematchBtn").addEventListener("click", function () {
+    api("/api/rematch", { sala: sess.sala, id: sess.id }).catch(function (e) { setSub(e.message); });
+  });
+  $("leaveBtn").addEventListener("click", function () {
+    const s = sess;
+    if (s) api("/api/leave", { sala: s.sala, id: s.id }).catch(function () { /* nada */ });
+    leaveLocal("");
+  });
+  $("muteBtn").addEventListener("click", function () {
+    muted = !muted; LS.set("bn-mute", muted ? "1" : "0"); syncMute();
+    if (!muted) { ensureAudio(); sfx.ping(); }
+  });
+
+  function selectLink() {
+    const r = document.createRange(); r.selectNodeContents($("linkTxt"));
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    setSub("Selecciona el enlace y cópialo.");
+  }
+  function copyLink() {
+    if (!sess) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(inviteLink()).then(function () { setSub("Enlace copiado."); }, selectLink);
+    } else { selectLink(); }
+  }
+  $("copyBtn").addEventListener("click", copyLink);
+  $("chip").addEventListener("click", copyLink);
+  $("shareBtn").addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ title: "Batalla naval", text: "Juega Batalla naval conmigo.", url: inviteLink() }).catch(function () { /* cancelado */ });
+    } else { copyLink(); }
+  });
+
+  /* ---------- arranque ---------- */
+  async function boot() {
+    syncMute();
+    $("nameIn").value = LS.get("bn-name") || "";
+    render();
+    let code = "";
+    try { code = cleanCode(new URLSearchParams(location.search).get("sala")); } catch (e) { /* nada */ }
+    let saved = null;
+    try { saved = JSON.parse(LS.get("bn-sess") || "null"); } catch (e) { saved = null; }
+    if (code) { $("inviteCode").textContent = code; $("invitePanel").hidden = false; $("codeIn").value = code; }
+    if (saved && saved.sala && saved.id && (!code || saved.sala === code)) {
+      const wake = setTimeout(function () { $("lobbyErr").textContent = "Despertando el servidor. La primera vez puede tardar un minuto."; }, 4000);
+      try {
+        const r = await api("/api/join", { sala: saved.sala, id: saved.id, name: getName() });
+        clearTimeout(wake);
+        $("lobbyErr").textContent = "";
+        sess = { sala: r.sala, id: r.id };
+        try { history.replaceState(null, "", "?sala=" + r.sala); } catch (e) { /* nada */ }
+        startEvents();
+        return;
+      } catch (e) {
+        clearTimeout(wake);
+        LS.del("bn-sess");
+        $("lobbyErr").textContent = "Tu partida anterior ya no existe.";
+      }
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
